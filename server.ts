@@ -57,7 +57,11 @@ async function startServer() {
       app.use(express.static(publicPath, { index: false }));
     }
 
-    app.get('/{*splat}', (_req, res) => {
+    app.get('*', (req, res) => {
+      if (req.path.startsWith('/api/')) {
+        res.status(404).json({ ok: false, error: 'API route not found.' });
+        return;
+      }
       const indexFile = path.resolve(distPath, 'index.html');
       if (fs.existsSync(indexFile)) {
         res.sendFile(indexFile);
