@@ -14,8 +14,14 @@ const ALLOWED_IMAGE_MIMES = new Set([
 ]);
 
 export function getUploadRoot(): string {
-  const configured = process.env.UPLOAD_DIR?.trim() || './uploads';
-  return path.resolve(process.cwd(), configured);
+  const configured = process.env.UPLOAD_DIR?.trim();
+  if (configured) {
+    return path.resolve(process.cwd(), configured);
+  }
+  if (process.env.VERCEL === '1') {
+    return path.resolve('/tmp', 'uploads');
+  }
+  return path.resolve(process.cwd(), './uploads');
 }
 
 export function ensureBucketDir(bucket: UploadBucket): string {

@@ -21,6 +21,7 @@ import {
   teachings,
 } from '../../src/db/schema.ts';
 import type { AdminRequest } from '../middleware/auth.ts';
+import { runMuavinAuthDiagnostic } from '../services/muavinService.ts';
 import { ensureInitialDataSeeded } from '../services/seedService.ts';
 import { deleteStoredFile, verifyPdfMagicBytes } from '../utils/storage.ts';
 
@@ -1543,4 +1544,19 @@ export async function deleteAdminAiKnowledge(req: AdminRequest, res: Response): 
   }
   await db.delete(aiKnowledge).where(eq(aiKnowledge.id, id));
   res.status(200).json({ ok: true });
+}
+
+export async function getMuavinAuthDiagnostic(req: AdminRequest, res: Response): Promise<void> {
+  try {
+    const requestHost = typeof req.headers.host === 'string' ? req.headers.host : undefined;
+    const report = await runMuavinAuthDiagnostic({ requestHost });
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
+    res.status(200).json({ ok: true, diagnostic: report });
+  } catch (error) {
+    console.error('getMuavinAuthDiagnostic error:', error);
+    res.status(500).json({
+      ok: false,
+      error: error instanceof Error ? error.message : 'Failed to run Muavin auth diagnostic.',
+    });
+  }
 }

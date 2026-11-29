@@ -1,6 +1,6 @@
 import type { NextFunction, Request, Response } from 'express';
 import { and, eq, gt } from 'drizzle-orm';
-import { db } from '../../src/db/index.ts';
+import { db, isDatabaseConfigured } from '../../src/db/index.ts';
 import { adminSessions, adminUsers } from '../../src/db/schema.ts';
 import { adminAuth } from '../lib/firebase-admin.ts';
 import { hashSessionToken } from '../utils/crypto.ts';
@@ -38,39 +38,42 @@ export async function requireAdminAuth(
   next: NextFunction,
 ): Promise<void> {
   try {
-    await ensureInitialDataSeeded();
+    const hasDb = isDatabaseConfigured();
+    if (hasDb) {
+      await ensureInitialDataSeeded();
 
-    // 1. Check HTTP-only session cookie
-    const sessionCookie = req.cookies?.[ADMIN_SESSION_COOKIE];
-    if (typeof sessionCookie === 'string' && sessionCookie.length > 10) {
-      const tokenHash = hashSessionToken(sessionCookie);
-      const rows = await db
-        .select({
-          sessionId: adminSessions.id,
-          userId: adminUsers.id,
-          email: adminUsers.email,
-          displayName: adminUsers.displayName,
-          role: adminUsers.role,
-          isActive: adminUsers.isActive,
-        })
-        .from(adminSessions)
-        .innerJoin(adminUsers, eq(adminSessions.adminUserId, adminUsers.id))
-        .where(
-          and(
-            eq(adminSessions.tokenHash, tokenHash),
-            gt(adminSessions.expiresAt, new Date()),
-          ),
-        );
+      // 1. Check HTTP-only session cookie
+      const sessionCookie = req.cookies?.[ADMIN_SESSION_COOKIE];
+      if (typeof sessionCookie === 'string' && sessionCookie.length > 10) {
+        const tokenHash = hashSessionToken(sessionCookie);
+        const rows = await db
+          .select({
+            sessionId: adminSessions.id,
+            userId: adminUsers.id,
+            email: adminUsers.email,
+            displayName: adminUsers.displayName,
+            role: adminUsers.role,
+            isActive: adminUsers.isActive,
+          })
+          .from(adminSessions)
+          .innerJoin(adminUsers, eq(adminSessions.adminUserId, adminUsers.id))
+          .where(
+            and(
+              eq(adminSessions.tokenHash, tokenHash),
+              gt(adminSessions.expiresAt, new Date()),
+            ),
+          );
 
-      if (rows.length > 0 && rows[0].isActive) {
-        req.adminUser = {
-          id: rows[0].userId,
-          email: rows[0].email,
-          displayName: rows[0].displayName,
-          role: rows[0].role,
-        };
-        next();
-        return;
+        if (rows.length > 0 && rows[0].isActive) {
+          req.adminUser = {
+            id: rows[0].userId,
+            email: rows[0].email,
+            displayName: rows[0].displayName,
+            role: rows[0].role,
+          };
+          next();
+          return;
+        }
       }
     }
 
@@ -89,12 +92,31 @@ export async function requireAdminAuth(
         return;
       }
 
+      const allowedEmails = getAuthorizedAdminEmails();
+
+      if (!hasDb) {
+        if (!allowedEmails.has(email)) {
+          res.status(403).json({
+            ok: false,
+            error: 'This account is not authorized to manage this portfolio.',
+          });
+          return;
+        }
+        req.adminUser = {
+          id: 0,
+          email,
+          displayName: decoded.name || 'Ateeq Ur Rehman',
+          role: 'admin',
+        };
+        next();
+        return;
+      }
+
       const existing = await db
         .select()
         .from(adminUsers)
         .where(eq(adminUsers.email, email));
 
-      const allowedEmails = getAuthorizedAdminEmails();
       const isAllowed =
         (existing.length > 0 && existing[0].isActive) || allowedEmails.has(email);
 

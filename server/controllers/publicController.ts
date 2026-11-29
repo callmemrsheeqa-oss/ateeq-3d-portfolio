@@ -2,7 +2,7 @@ import type { Request, Response } from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
 import { asc, desc, eq } from 'drizzle-orm';
-import { db } from '../../src/db/index.ts';
+import { db, isDatabaseConfigured } from '../../src/db/index.ts';
 import {
   awards,
   certificates,
@@ -54,6 +54,10 @@ export async function getPublicProfile(_req: Request, res: Response): Promise<vo
 }
 
 export async function getPublicProjects(_req: Request, res: Response): Promise<void> {
+  if (!isDatabaseConfigured()) {
+    res.status(503).json({ ok: false, code: 'DATABASE_NOT_CONFIGURED', error: 'Portfolio database is not configured on this runtime.' });
+    return;
+  }
   try {
     await ensureInitialDataSeeded();
     const rows = await db
@@ -69,6 +73,10 @@ export async function getPublicProjects(_req: Request, res: Response): Promise<v
 }
 
 export async function getPublicProjectBySlug(req: Request, res: Response): Promise<void> {
+  if (!isDatabaseConfigured()) {
+    res.status(503).json({ ok: false, code: 'DATABASE_NOT_CONFIGURED', error: 'Portfolio database is not configured on this runtime.' });
+    return;
+  }
   try {
     await ensureInitialDataSeeded();
     const slug = String(req.params.slug || '').trim();
@@ -90,6 +98,10 @@ export async function getPublicProjectBySlug(req: Request, res: Response): Promi
 }
 
 export async function getPublicSkills(_req: Request, res: Response): Promise<void> {
+  if (!isDatabaseConfigured()) {
+    res.status(503).json({ ok: false, code: 'DATABASE_NOT_CONFIGURED', error: 'Portfolio database is not configured on this runtime.' });
+    return;
+  }
   try {
     await ensureInitialDataSeeded();
     const rows = await db
@@ -105,6 +117,10 @@ export async function getPublicSkills(_req: Request, res: Response): Promise<voi
 }
 
 export async function getPublicGallery(_req: Request, res: Response): Promise<void> {
+  if (!isDatabaseConfigured()) {
+    res.status(503).json({ ok: false, code: 'DATABASE_NOT_CONFIGURED', error: 'Portfolio database is not configured on this runtime.' });
+    return;
+  }
   try {
     await ensureInitialDataSeeded();
     const rows = await db
@@ -123,6 +139,10 @@ export async function getPublicGallery(_req: Request, res: Response): Promise<vo
 }
 
 export async function getPublicAwards(_req: Request, res: Response): Promise<void> {
+  if (!isDatabaseConfigured()) {
+    res.status(503).json({ ok: false, code: 'DATABASE_NOT_CONFIGURED', error: 'Portfolio database is not configured on this runtime.' });
+    return;
+  }
   try {
     await ensureInitialDataSeeded();
     const [awardRows, certificateRows] = await Promise.all([

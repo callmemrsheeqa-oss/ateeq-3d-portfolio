@@ -27,6 +27,7 @@ import {
   deleteAdminSocial,
   deleteAdminTeaching,
   getAdminOverview,
+  getMuavinAuthDiagnostic,
   listAdminAiKnowledge,
   listAdminAwards,
   listAdminCertificates,
@@ -97,6 +98,7 @@ adminRouter.use(requireAdminAuth);
 
 adminRouter.get('/auth/me', getAdminMe);
 adminRouter.get('/overview', getAdminOverview);
+adminRouter.get('/muavin-auth-diagnostic', getMuavinAuthDiagnostic);
 
 adminRouter.put('/profile', updateAdminProfile);
 adminRouter.put('/settings', updateAdminSettings);

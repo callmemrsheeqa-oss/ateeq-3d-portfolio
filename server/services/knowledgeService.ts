@@ -1,6 +1,7 @@
 import crypto from 'node:crypto';
 import type { IncomingHttpHeaders } from 'node:http';
 import net from 'node:net';
+import { isDatabaseConfigured } from '../../src/db/index.ts';
 import { getPublishedAiContext } from './portfolioService.ts';
 import {
   buildPublicKnowledgeSnapshot,
@@ -194,6 +195,8 @@ export function isSelfKnowledgeUrl(rawUrl: string, requestHost?: string): boolea
     addCandidate(requestHost);
     addCandidate(process.env.APP_URL);
     addCandidate(process.env.VERCEL_URL);
+    addCandidate(process.env.VERCEL_PROJECT_PRODUCTION_URL);
+    addCandidate(process.env.VERCEL_BRANCH_URL);
     const localPort = String(process.env.PORT || '3000');
     selfHosts.add(`localhost:${localPort}`);
     selfHosts.add(`127.0.0.1:${localPort}`);
@@ -317,7 +320,7 @@ async function fetchRemoteKnowledge(
  * Never makes outbound HTTP calls to PORTFOLIO_KNOWLEDGE_URL, preventing circular API requests.
  */
 export async function produceDirectPortfolioKnowledge(): Promise<KnowledgeResolutionResult> {
-  const hasDatabase = Boolean(process.env.SQL_HOST?.trim());
+  const hasDatabase = isDatabaseConfigured();
 
   if (hasDatabase) {
     try {
@@ -356,6 +359,62 @@ export async function produceDirectPortfolioKnowledge(): Promise<KnowledgeResolu
   return { ok: true, snapshot };
 }
 
+export interface KnowledgeResolutionPlan {
+  configuredMode: 'database+source' | 'remote' | 'source-only';
+  databaseConfigured: boolean;
+  remoteUrlConfigured: boolean;
+  remoteUrlTarget: string | null;
+  selfLoopBlocked: boolean;
+}
+
+export function getKnowledgeResolutionPlan(options?: {
+  requestHost?: string;
+}): KnowledgeResolutionPlan {
+  const databaseConfigured = isDatabaseConfigured();
+  const remoteKnowledgeUrl = process.env.PORTFOLIO_KNOWLEDGE_URL?.trim() || '';
+  let remoteUrlTarget: string | null = null;
+  if (remoteKnowledgeUrl) {
+    try {
+      const parsed = new URL(remoteKnowledgeUrl);
+      remoteUrlTarget = `${parsed.origin}${parsed.pathname}`;
+    } catch {
+      remoteUrlTarget = 'invalid_url';
+    }
+  }
+
+  if (databaseConfigured) {
+    return {
+      configuredMode: 'database+source',
+      databaseConfigured: true,
+      remoteUrlConfigured: Boolean(remoteKnowledgeUrl),
+      remoteUrlTarget,
+      selfLoopBlocked: false,
+    };
+  }
+
+  const selfLoopBlocked = remoteKnowledgeUrl
+    ? isSelfKnowledgeUrl(remoteKnowledgeUrl, options?.requestHost)
+    : false;
+
+  if (remoteKnowledgeUrl && !selfLoopBlocked) {
+    return {
+      configuredMode: 'remote',
+      databaseConfigured: false,
+      remoteUrlConfigured: true,
+      remoteUrlTarget,
+      selfLoopBlocked: false,
+    };
+  }
+
+  return {
+    configuredMode: 'source-only',
+    databaseConfigured: false,
+    remoteUrlConfigured: Boolean(remoteKnowledgeUrl),
+    remoteUrlTarget,
+    selfLoopBlocked,
+  };
+}
+
 /**
  * Resolves authoritative portfolio knowledge for AI chat handlers.
  * Uses direct local/DB production whenever possible, and guards against circular self-fetches
@@ -365,7 +424,7 @@ export async function resolveKnowledgeForChat(options?: {
   requestHost?: string;
   incomingHop?: number;
 }): Promise<KnowledgeResolutionResult> {
-  if (process.env.SQL_HOST?.trim()) {
+  if (isDatabaseConfigured()) {
     return produceDirectPortfolioKnowledge();
   }
 

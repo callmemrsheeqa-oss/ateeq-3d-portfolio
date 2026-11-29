@@ -1,5 +1,5 @@
 import { asc, desc, eq } from 'drizzle-orm';
-import { db } from '../../src/db/index.ts';
+import { db, isDatabaseConfigured } from '../../src/db/index.ts';
 import {
   aiKnowledge,
   awards,
@@ -20,6 +20,9 @@ import {
 import { ensureInitialDataSeeded } from './seedService.ts';
 
 export async function getPublicPortfolioBundle() {
+  if (!isDatabaseConfigured()) {
+    throw new Error('Portfolio database is not configured on this runtime.');
+  }
   try {
     await ensureInitialDataSeeded();
 
@@ -133,6 +136,9 @@ export async function getPublicPortfolioBundle() {
 }
 
 export async function getActiveCvRecord() {
+  if (!isDatabaseConfigured()) {
+    return null;
+  }
   try {
     await ensureInitialDataSeeded();
     const rows = await db
@@ -149,6 +155,9 @@ export async function getActiveCvRecord() {
 }
 
 export async function getPublishedAiContext() {
+  if (!isDatabaseConfigured()) {
+    throw new Error('Portfolio database is not configured on this runtime.');
+  }
   try {
     await ensureInitialDataSeeded();
 
