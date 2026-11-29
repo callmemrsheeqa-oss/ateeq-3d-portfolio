@@ -26,7 +26,7 @@ export type KnowledgeEndpointAuthResult =
   | { ok: true }
   | { ok: false; statusCode: number; code: string; error: string };
 
-const REMOTE_KNOWLEDGE_TIMEOUT_MS = 3500;
+const REMOTE_KNOWLEDGE_TIMEOUT_MS = 8000;
 
 function timingSafeEqualUtf8(a: string, b: string): boolean {
   const bufA = Buffer.from(a, 'utf8');
@@ -246,8 +246,21 @@ async function fetchRemoteKnowledge(
       method: 'GET',
       headers,
       cache: 'no-store',
+      redirect: 'manual',
       signal: AbortSignal.timeout(REMOTE_KNOWLEDGE_TIMEOUT_MS),
     });
+
+    if (response.status >= 300 && response.status < 400) {
+      const locationHeader = response.headers.get('location') || '';
+      const redirectHint = locationHeader
+        ? ` (redirect target: ${locationHeader.split('?')[0]})`
+        : '';
+      return {
+        ok: false,
+        knowledgeStatus: 'unavailable',
+        error: `Portfolio knowledge endpoint returned HTTP ${response.status} redirect${redirectHint} instead of live JSON. Ensure PORTFOLIO_KNOWLEDGE_URL targets a direct non-authenticated Cloud Run or API URL.`,
+      };
+    }
 
     if (!response.ok) {
       return {
@@ -306,11 +319,15 @@ async function fetchRemoteKnowledge(
 
     return { ok: true, snapshot };
   } catch (err) {
+    const isTimeout =
+      err instanceof Error && (err.name === 'TimeoutError' || err.name === 'AbortError');
     console.error('Failed to fetch remote portfolio knowledge:', err);
     return {
       ok: false,
       knowledgeStatus: 'unavailable',
-      error: 'Unable to reach live portfolio knowledge source.',
+      error: isTimeout
+        ? `Timed out waiting for live portfolio knowledge source after ${REMOTE_KNOWLEDGE_TIMEOUT_MS}ms.`
+        : 'Unable to reach live portfolio knowledge source.',
     };
   }
 }

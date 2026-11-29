@@ -1,11 +1,27 @@
-import { getApps, initializeApp } from 'firebase-admin/app';
-import { getAuth } from 'firebase-admin/auth';
+import type { DecodedIdToken } from 'firebase-admin/auth';
 import firebaseConfig from '../../firebase-applet-config.json' with { type: 'json' };
 
-if (!getApps().length) {
-  initializeApp({
-    projectId: firebaseConfig.projectId,
-  });
+let initPromise: Promise<import('firebase-admin/auth').Auth> | null = null;
+
+async function getLazyFirebaseAuth(): Promise<import('firebase-admin/auth').Auth> {
+  if (!initPromise) {
+    initPromise = (async () => {
+      const [{ getApp, getApps, initializeApp }, { getAuth }] = await Promise.all([
+        import('firebase-admin/app'),
+        import('firebase-admin/auth'),
+      ]);
+      const app = getApps().length
+        ? getApp()
+        : initializeApp({
+            projectId: firebaseConfig.projectId,
+          });
+      return getAuth(app);
+    })();
+  }
+  return initPromise;
 }
 
-export const adminAuth = getAuth();
+export async function verifyFirebaseIdToken(idToken: string): Promise<DecodedIdToken> {
+  const auth = await getLazyFirebaseAuth();
+  return auth.verifyIdToken(idToken);
+}

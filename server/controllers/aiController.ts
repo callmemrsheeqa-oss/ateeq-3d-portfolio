@@ -215,7 +215,12 @@ export async function postAiChat(req: Request, res: Response): Promise<void> {
   }
 
   try {
-    const requestHost = typeof req.headers.host === 'string' ? req.headers.host : undefined;
+    const forwardedHost =
+      typeof req.headers['x-forwarded-host'] === 'string'
+        ? req.headers['x-forwarded-host'].split(',')[0].trim()
+        : '';
+    const requestHost =
+      forwardedHost || (typeof req.headers.host === 'string' ? req.headers.host : undefined);
     const result = await askMuavinAi(message, history, requestHost, incomingHop);
     res.status(200).json({
       ok: true,

@@ -24,6 +24,14 @@ import { resolveSafeFilePath, type UploadBucket } from '../utils/storage.ts';
 const PUBLIC_MEDIA_BUCKETS = new Set<UploadBucket>(['gallery', 'awards', 'certificates']);
 
 export async function getPortfolio(_req: Request, res: Response): Promise<void> {
+  if (!isDatabaseConfigured()) {
+    res.status(503).json({
+      ok: false,
+      code: 'DATABASE_NOT_CONFIGURED',
+      error: 'Portfolio database is not configured on this runtime.',
+    });
+    return;
+  }
   try {
     const bundle = await getPublicPortfolioBundle();
     res.status(200).json({ ok: true, data: bundle });
@@ -36,6 +44,14 @@ export async function getPortfolio(_req: Request, res: Response): Promise<void> 
 }
 
 export async function getPublicProfile(_req: Request, res: Response): Promise<void> {
+  if (!isDatabaseConfigured()) {
+    res.status(503).json({
+      ok: false,
+      code: 'DATABASE_NOT_CONFIGURED',
+      error: 'Portfolio database is not configured on this runtime.',
+    });
+    return;
+  }
   try {
     const bundle = await getPublicPortfolioBundle();
     res.status(200).json({

@@ -122,7 +122,12 @@ export default async function handler(req: VercelIncomingMessage, res: ServerRes
   }
 
   try {
-    const requestHost = typeof req.headers.host === 'string' ? req.headers.host : undefined;
+    const forwardedHost =
+      typeof req.headers['x-forwarded-host'] === 'string'
+        ? req.headers['x-forwarded-host'].split(',')[0].trim()
+        : '';
+    const requestHost =
+      forwardedHost || (typeof req.headers.host === 'string' ? req.headers.host : undefined);
     const result = await askMuavinAi(message, history, requestHost, incomingHop);
     sendJson(res, 200, {
       ok: true,

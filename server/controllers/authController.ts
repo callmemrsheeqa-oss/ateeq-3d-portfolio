@@ -2,7 +2,7 @@ import type { Request, Response } from 'express';
 import { eq } from 'drizzle-orm';
 import { db } from '../../src/db/index.ts';
 import { adminSessions, adminUsers } from '../../src/db/schema.ts';
-import { adminAuth } from '../lib/firebase-admin.ts';
+import { verifyFirebaseIdToken } from '../lib/firebase-admin.ts';
 import {
   ADMIN_SESSION_COOKIE,
   getAuthorizedAdminEmails,
@@ -49,7 +49,7 @@ export async function loginWithGoogle(req: Request, res: Response): Promise<void
       return;
     }
 
-    const decoded = await adminAuth.verifyIdToken(idToken);
+    const decoded = await verifyFirebaseIdToken(idToken);
     const email = decoded.email?.trim().toLowerCase();
 
     if (!email || !decoded.email_verified) {

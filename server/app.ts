@@ -1,12 +1,20 @@
 import cookieParser from 'cookie-parser';
 import express, { type NextFunction, type Request, type Response } from 'express';
-import { adminRouter } from './routes/admin.ts';
 import { aiRouter } from './routes/ai.ts';
 import { apiRouter as contactRouter } from './routes/contact.ts';
 import { publicRouter } from './routes/public.ts';
 
 export interface CreateApiAppOptions {
   includeApiNotFound?: boolean;
+}
+
+let cachedAdminRouterPromise: Promise<express.Router> | null = null;
+
+async function getAdminRouter(): Promise<express.Router> {
+  if (!cachedAdminRouterPromise) {
+    cachedAdminRouterPromise = import('./routes/admin.ts').then((mod) => mod.adminRouter);
+  }
+  return cachedAdminRouterPromise;
 }
 
 export function createApiApp(options: CreateApiAppOptions = {}): express.Express {
@@ -25,7 +33,13 @@ export function createApiApp(options: CreateApiAppOptions = {}): express.Express
   app.use('/api', contactRouter);
   app.use('/api', publicRouter);
   app.use('/api/ai', aiRouter);
-  app.use('/api/admin', adminRouter);
+
+  // Lazy-load admin routes & auth dependencies only when /api/admin/* is requested
+  app.use('/api/admin', (req: Request, res: Response, next: NextFunction) => {
+    getAdminRouter()
+      .then((router) => router(req, res, next))
+      .catch(next);
+  });
 
   if (options.includeApiNotFound) {
     app.use('/api', (_req, res) => {

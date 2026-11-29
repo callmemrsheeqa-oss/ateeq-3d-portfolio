@@ -1548,7 +1548,12 @@ export async function deleteAdminAiKnowledge(req: AdminRequest, res: Response): 
 
 export async function getMuavinAuthDiagnostic(req: AdminRequest, res: Response): Promise<void> {
   try {
-    const requestHost = typeof req.headers.host === 'string' ? req.headers.host : undefined;
+    const forwardedHost =
+      typeof req.headers['x-forwarded-host'] === 'string'
+        ? req.headers['x-forwarded-host'].split(',')[0].trim()
+        : '';
+    const requestHost =
+      forwardedHost || (typeof req.headers.host === 'string' ? req.headers.host : undefined);
     const report = await runMuavinAuthDiagnostic({ requestHost });
     res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
     res.status(200).json({ ok: true, diagnostic: report });

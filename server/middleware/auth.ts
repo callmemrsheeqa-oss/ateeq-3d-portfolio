@@ -2,7 +2,7 @@ import type { NextFunction, Request, Response } from 'express';
 import { and, eq, gt } from 'drizzle-orm';
 import { db, isDatabaseConfigured } from '../../src/db/index.ts';
 import { adminSessions, adminUsers } from '../../src/db/schema.ts';
-import { adminAuth } from '../lib/firebase-admin.ts';
+import { verifyFirebaseIdToken } from '../lib/firebase-admin.ts';
 import { hashSessionToken } from '../utils/crypto.ts';
 import { ensureInitialDataSeeded } from '../services/seedService.ts';
 
@@ -81,7 +81,7 @@ export async function requireAdminAuth(
     const authHeader = req.headers.authorization;
     if (authHeader && authHeader.startsWith('Bearer ')) {
       const idToken = authHeader.slice('Bearer '.length).trim();
-      const decoded = await adminAuth.verifyIdToken(idToken);
+      const decoded = await verifyFirebaseIdToken(idToken);
       const email = decoded.email?.trim().toLowerCase();
 
       if (!email || !decoded.email_verified) {
