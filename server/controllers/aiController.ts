@@ -1,8 +1,10 @@
 import type { Request, Response } from 'express';
+import { parseKnowledgeHopHeader } from '../services/knowledgeService.ts';
 import {
   askMuavinAi,
   MuavinConfigError,
   MuavinDisabledError,
+  MuavinKnowledgeUnavailableError,
   MuavinTimeoutError,
   MuavinUpstreamError,
   type ChatTurn,
@@ -37,18 +39,43 @@ export async function postAiChat(req: Request, res: Response): Promise<void> {
       content: item.content.trim().slice(0, 1200),
     }));
 
+  const rawHopHeader =
+    typeof req.headers['x-muavin-knowledge-hop'] === 'string'
+      ? req.headers['x-muavin-knowledge-hop']
+      : '';
+  const incomingHop = parseKnowledgeHopHeader(rawHopHeader);
+  if (incomingHop === null) {
+    res.status(400).json({
+      ok: false,
+      code: 'INVALID_HOP_HEADER',
+      error: 'Invalid X-Muavin-Knowledge-Hop header.',
+    });
+    return;
+  }
+
   try {
-    const result = await askMuavinAi(message, history);
+    const requestHost = typeof req.headers.host === 'string' ? req.headers.host : undefined;
+    const result = await askMuavinAi(message, history, requestHost, incomingHop);
     res.status(200).json({
       ok: true,
       reply: result.reply,
       model: result.model,
+      knowledgeVersion: result.knowledgeVersion,
     });
   } catch (error) {
     if (error instanceof MuavinDisabledError) {
       res.status(503).json({
         ok: false,
         code: 'MUAVIN_DISABLED',
+        error: error.message,
+      });
+      return;
+    }
+
+    if (error instanceof MuavinKnowledgeUnavailableError) {
+      res.status(503).json({
+        ok: false,
+        code: 'KNOWLEDGE_UNAVAILABLE',
         error: error.message,
       });
       return;
@@ -89,6 +116,15 @@ export async function postAiChat(req: Request, res: Response): Promise<void> {
           ok: false,
           code: 'AI_HIGH_DEMAND',
           error: 'Muavin AI is experiencing temporary high demand upstream. Please try again in a moment.',
+        });
+        return;
+      }
+
+      if (error.statusCode === 508) {
+        res.status(508).json({
+          ok: false,
+          code: 'CIRCULAR_REQUEST_BLOCKED',
+          error: 'Recursive knowledge request blocked.',
         });
         return;
       }

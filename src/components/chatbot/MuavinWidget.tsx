@@ -4,6 +4,7 @@ import { Loader2, MessageSquare, RotateCcw, Send, Sparkles, X } from 'lucide-rea
 import { usePortfolio } from '../../context/PortfolioContext';
 import { DEFAULT_MUAVIN_SUGGESTIONS } from '../../data/profile';
 import { useDeviceCapabilities } from '../../hooks/useDeviceCapabilities';
+import { MuavinMarkdown } from './MuavinMarkdown';
 
 interface ChatMessage {
   id: string;
@@ -205,13 +206,13 @@ export function MuavinWidget() {
                     className={`flex ${isUser ? 'justify-end' : 'justify-start'}`}
                   >
                     <div
-                      className={`max-w-[85%] rounded-xl px-3.5 py-2.5 text-xs leading-relaxed whitespace-pre-wrap ${
+                      className={`max-w-[85%] rounded-xl px-3.5 py-2.5 text-xs leading-relaxed ${
                         isUser
-                          ? 'bg-[var(--accent-primary)] text-[var(--accent-on-primary)] font-medium'
+                          ? 'whitespace-pre-wrap bg-[var(--accent-primary)] text-[var(--accent-on-primary)] font-medium'
                           : 'border border-[var(--border-subtle)] bg-[var(--bg-surface)] text-[var(--text-primary)]'
                       }`}
                     >
-                      {msg.content}
+                      {isUser ? msg.content : <MuavinMarkdown content={msg.content} />}
                     </div>
                   </div>
                 );

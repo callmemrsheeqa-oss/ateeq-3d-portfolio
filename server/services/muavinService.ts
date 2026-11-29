@@ -1,6 +1,8 @@
 import { eq } from 'drizzle-orm';
 import { db } from '../../src/db/index.ts';
 import { siteSettings } from '../../src/db/schema.ts';
+import { serializeKnowledgeForWorker } from './knowledgeRegistry.ts';
+import { resolveKnowledgeForChat } from './knowledgeService.ts';
 
 export interface ChatTurn {
   role: 'user' | 'assistant';
@@ -10,6 +12,14 @@ export interface ChatTurn {
 interface WorkerChatMessage {
   role: 'user' | 'assistant';
   text: string;
+}
+
+interface WorkerKnowledgeMeta {
+  version: string;
+  retrievedAt: string;
+  sourceMode: string;
+  knowledgeStatus: 'ready';
+  trustedServer: true;
 }
 
 export class MuavinDisabledError extends Error {
@@ -23,6 +33,15 @@ export class MuavinConfigError extends Error {
   constructor(message = 'MUAVIN_WORKER_URL is invalid on the backend server.') {
     super(message);
     this.name = 'MuavinConfigError';
+  }
+}
+
+export class MuavinKnowledgeUnavailableError extends Error {
+  constructor(
+    message = 'Muavin AI cannot access live portfolio knowledge right now. Please try again shortly.',
+  ) {
+    super(message);
+    this.name = 'MuavinKnowledgeUnavailableError';
   }
 }
 
@@ -66,7 +85,7 @@ export function resolveMuavinWorkerUrl(): string {
 }
 
 async function isMuavinEnabledInDb(): Promise<boolean> {
-  if (!process.env.SQL_HOST) {
+  if (!process.env.SQL_HOST?.trim()) {
     return true;
   }
   try {
@@ -80,7 +99,6 @@ async function isMuavinEnabledInDb(): Promise<boolean> {
     }
     return true;
   } catch (err) {
-    // Do not block Muavin if DB is temporarily unreachable
     console.warn('Could not read muavinEnabled setting from database; defaulting to enabled:', err);
     return true;
   }
@@ -89,16 +107,33 @@ async function isMuavinEnabledInDb(): Promise<boolean> {
 async function invokeMuavinWorkerOnce(
   workerUrl: string,
   messages: WorkerChatMessage[],
-): Promise<{ reply: string; model: string }> {
+  knowledge: ReturnType<typeof serializeKnowledgeForWorker>,
+  knowledgeMeta: WorkerKnowledgeMeta,
+  incomingHop = 0,
+): Promise<{ reply: string; model: string; knowledgeVersion: string }> {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    Accept: 'application/json',
+    'X-Muavin-Knowledge-Version': knowledgeMeta.version,
+  };
+  if (incomingHop > 0) {
+    headers['X-Muavin-Knowledge-Hop'] = String(incomingHop + 1);
+  }
+  const sharedSecret = process.env.MUAVIN_KNOWLEDGE_SECRET?.trim();
+  if (sharedSecret) {
+    headers['X-Muavin-Knowledge-Secret'] = sharedSecret;
+  }
+
   let response: Response;
   try {
     response = await fetch(workerUrl, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-      },
-      body: JSON.stringify({ messages }),
+      headers,
+      body: JSON.stringify({
+        messages,
+        knowledge,
+        knowledgeMeta,
+      }),
       signal: AbortSignal.timeout(WORKER_TIMEOUT_MS),
     });
   } catch (err) {
@@ -138,19 +173,45 @@ async function invokeMuavinWorkerOnce(
   return {
     reply,
     model: 'muavin-cloudflare-worker',
+    knowledgeVersion:
+      typeof parsed?.knowledgeVersion === 'string' && parsed.knowledgeVersion
+        ? parsed.knowledgeVersion
+        : knowledgeMeta.version,
   };
 }
 
 export async function askMuavinAi(
   userMessage: string,
   history: ChatTurn[],
-): Promise<{ reply: string; model: string }> {
+  requestHost?: string,
+  incomingHop = 0,
+): Promise<{ reply: string; model: string; knowledgeVersion: string }> {
   const enabled = await isMuavinEnabledInDb();
   if (!enabled) {
     throw new MuavinDisabledError();
   }
 
+  if (incomingHop >= 2) {
+    throw new MuavinUpstreamError('Recursive knowledge request blocked.', 508);
+  }
+
   const workerUrl = resolveMuavinWorkerUrl();
+
+  const knowledgeResult = await resolveKnowledgeForChat({ requestHost, incomingHop });
+  if (!knowledgeResult.ok) {
+    throw new MuavinKnowledgeUnavailableError(
+      'Muavin AI cannot access live portfolio knowledge right now because the portfolio data source is temporarily unavailable. Please try again shortly.',
+    );
+  }
+
+  const compactKnowledge = serializeKnowledgeForWorker(knowledgeResult.snapshot);
+  const knowledgeMeta: WorkerKnowledgeMeta = {
+    version: compactKnowledge.version,
+    retrievedAt: compactKnowledge.retrievedAt,
+    sourceMode: compactKnowledge.sourceMode,
+    knowledgeStatus: 'ready',
+    trustedServer: true,
+  };
 
   const workerMessages: WorkerChatMessage[] = [
     ...history.slice(-8).map((turn) => ({
@@ -164,16 +225,28 @@ export async function askMuavinAi(
   ];
 
   try {
-    return await invokeMuavinWorkerOnce(workerUrl, workerMessages);
+    return await invokeMuavinWorkerOnce(
+      workerUrl,
+      workerMessages,
+      compactKnowledge,
+      knowledgeMeta,
+      incomingHop,
+    );
   } catch (err) {
     const shouldRetry =
       err instanceof MuavinTimeoutError ||
       (err instanceof MuavinUpstreamError &&
-        (err.statusCode >= 500 || err.statusCode === 429));
+        ((err.statusCode >= 500 && err.statusCode !== 508) || err.statusCode === 429));
 
     if (shouldRetry) {
       await new Promise((resolve) => setTimeout(resolve, 500));
-      return await invokeMuavinWorkerOnce(workerUrl, workerMessages);
+      return await invokeMuavinWorkerOnce(
+        workerUrl,
+        workerMessages,
+        compactKnowledge,
+        knowledgeMeta,
+        incomingHop,
+      );
     }
     throw err;
   }

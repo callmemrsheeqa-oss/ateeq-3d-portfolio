@@ -14,6 +14,10 @@ import {
   getActiveCvRecord,
   getPublicPortfolioBundle,
 } from '../services/portfolioService.ts';
+import {
+  authorizeKnowledgeEndpointRequest,
+  produceDirectPortfolioKnowledge,
+} from '../services/knowledgeService.ts';
 import { ensureInitialDataSeeded } from '../services/seedService.ts';
 import { resolveSafeFilePath, type UploadBucket } from '../utils/storage.ts';
 
@@ -242,4 +246,36 @@ export function serveMediaFile(req: Request, res: Response): void {
 
   res.setHeader('Cache-Control', 'public, max-age=86400');
   res.sendFile(filePath);
+}
+
+export async function getPublicKnowledge(req: Request, res: Response): Promise<void> {
+  res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+  res.setHeader('Pragma', 'no-cache');
+  res.setHeader('Expires', '0');
+
+  const auth = authorizeKnowledgeEndpointRequest(req.headers);
+  if (!auth.ok) {
+    res.status(auth.statusCode).json({
+      ok: false,
+      code: auth.code,
+      error: auth.error,
+    });
+    return;
+  }
+
+  const result = await produceDirectPortfolioKnowledge();
+  if (!result.ok) {
+    res.status(503).json({
+      ok: false,
+      knowledgeStatus: result.knowledgeStatus,
+      error: result.error,
+    });
+    return;
+  }
+
+  res.setHeader('X-Knowledge-Version', result.snapshot.version);
+  res.status(200).json({
+    ok: true,
+    ...result.snapshot,
+  });
 }

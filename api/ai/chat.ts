@@ -1,4 +1,12 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
+import { eq } from 'drizzle-orm';
+import { serializeKnowledgeForWorker } from '../../server/services/knowledgeRegistry.ts';
+import {
+  parseKnowledgeHopHeader,
+  resolveKnowledgeForChat,
+} from '../../server/services/knowledgeService.ts';
+import { db } from '../../src/db/index.ts';
+import { siteSettings } from '../../src/db/schema.ts';
 
 const DEFAULT_MUAVIN_WORKER_URL = 'https://muavin.callmemrsheeqa.workers.dev';
 const WORKER_TIMEOUT_MS = 16000;
@@ -7,6 +15,14 @@ const MAX_BODY_BYTES = 64 * 1024;
 interface WorkerChatMessage {
   role: 'user' | 'assistant';
   text: string;
+}
+
+interface WorkerKnowledgeMeta {
+  version: string;
+  retrievedAt: string;
+  sourceMode: string;
+  knowledgeStatus: 'ready';
+  trustedServer: true;
 }
 
 interface VercelIncomingMessage extends IncomingMessage {
@@ -29,6 +45,23 @@ function resolveWorkerUrl(): string {
     throw new Error('MUAVIN_WORKER_URL must use http or https protocol.');
   }
   return normalized;
+}
+
+async function isMuavinEnabled(): Promise<boolean> {
+  if (!process.env.SQL_HOST?.trim()) {
+    return true;
+  }
+  try {
+    const rows = await db
+      .select({ muavinEnabled: siteSettings.muavinEnabled })
+      .from(siteSettings)
+      .where(eq(siteSettings.id, 1))
+      .limit(1);
+    return rows.length > 0 ? rows[0].muavinEnabled : true;
+  } catch (err) {
+    console.warn('Could not read muavinEnabled setting on serverless handler:', err);
+    return true;
+  }
 }
 
 async function readRequestBody(req: VercelIncomingMessage): Promise<Record<string, unknown> | null> {
@@ -62,16 +95,36 @@ async function readRequestBody(req: VercelIncomingMessage): Promise<Record<strin
 async function callWorkerOnce(
   workerUrl: string,
   messages: WorkerChatMessage[],
-): Promise<{ ok: true; reply: string } | { ok: false; status: number; message: string; retryable: boolean }> {
+  knowledge: ReturnType<typeof serializeKnowledgeForWorker>,
+  knowledgeMeta: WorkerKnowledgeMeta,
+  incomingHop = 0,
+): Promise<
+  | { ok: true; reply: string; knowledgeVersion: string }
+  | { ok: false; status: number; message: string; retryable: boolean }
+> {
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    Accept: 'application/json',
+    'X-Muavin-Knowledge-Version': knowledgeMeta.version,
+  };
+  if (incomingHop > 0) {
+    headers['X-Muavin-Knowledge-Hop'] = String(incomingHop + 1);
+  }
+  const sharedSecret = process.env.MUAVIN_KNOWLEDGE_SECRET?.trim();
+  if (sharedSecret) {
+    headers['X-Muavin-Knowledge-Secret'] = sharedSecret;
+  }
+
   let response: Response;
   try {
     response = await fetch(workerUrl, {
       method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        Accept: 'application/json',
-      },
-      body: JSON.stringify({ messages }),
+      headers,
+      body: JSON.stringify({
+        messages,
+        knowledge,
+        knowledgeMeta,
+      }),
       signal: AbortSignal.timeout(WORKER_TIMEOUT_MS),
     });
   } catch (err) {
@@ -105,7 +158,8 @@ async function callWorkerOnce(
       (typeof parsed?.details === 'string' && parsed.details.trim()) ||
       (typeof parsed?.error === 'string' && parsed.error.trim()) ||
       `Muavin worker returned HTTP ${response.status}.`;
-    const retryable = response.status >= 500 || response.status === 429;
+    const retryable =
+      (response.status >= 500 && response.status !== 508) || response.status === 429;
     return {
       ok: false,
       status: response.status,
@@ -124,7 +178,12 @@ async function callWorkerOnce(
     };
   }
 
-  return { ok: true, reply };
+  const knowledgeVersion =
+    typeof parsed?.knowledgeVersion === 'string' && parsed.knowledgeVersion
+      ? parsed.knowledgeVersion
+      : knowledgeMeta.version;
+
+  return { ok: true, reply, knowledgeVersion };
 }
 
 export default async function handler(req: VercelIncomingMessage, res: ServerResponse): Promise<void> {
@@ -163,12 +222,23 @@ export default async function handler(req: VercelIncomingMessage, res: ServerRes
     return;
   }
 
+  // Strictly validate user message & history; ignore any client-injected knowledge payload
   const message = typeof body?.message === 'string' ? body.message.trim() : '';
   if (message.length < 1 || message.length > 800) {
     sendJson(res, 400, {
       ok: false,
       code: 'VALIDATION_ERROR',
       error: 'Please enter a message between 1 and 800 characters.',
+    });
+    return;
+  }
+
+  const enabled = await isMuavinEnabled();
+  if (!enabled) {
+    sendJson(res, 503, {
+      ok: false,
+      code: 'MUAVIN_DISABLED',
+      error: 'Muavin AI is currently disabled by the portfolio administrator.',
     });
     return;
   }
@@ -203,10 +273,66 @@ export default async function handler(req: VercelIncomingMessage, res: ServerRes
     return;
   }
 
-  let result = await callWorkerOnce(workerUrl, workerMessages);
+  const rawHopHeader =
+    typeof req.headers['x-muavin-knowledge-hop'] === 'string'
+      ? req.headers['x-muavin-knowledge-hop']
+      : '';
+  const incomingHop = parseKnowledgeHopHeader(rawHopHeader);
+  if (incomingHop === null) {
+    sendJson(res, 400, {
+      ok: false,
+      code: 'INVALID_HOP_HEADER',
+      error: 'Invalid X-Muavin-Knowledge-Hop header.',
+    });
+    return;
+  }
+
+  if (incomingHop >= 2) {
+    sendJson(res, 508, {
+      ok: false,
+      code: 'CIRCULAR_REQUEST_BLOCKED',
+      error: 'Recursive knowledge request blocked.',
+    });
+    return;
+  }
+
+  const requestHost = typeof req.headers.host === 'string' ? req.headers.host : undefined;
+  const knowledgeResult = await resolveKnowledgeForChat({ requestHost, incomingHop });
+  if (!knowledgeResult.ok) {
+    sendJson(res, 503, {
+      ok: false,
+      code: 'KNOWLEDGE_UNAVAILABLE',
+      error:
+        'Muavin AI cannot access live portfolio knowledge right now because the portfolio data source is temporarily unavailable. Please try again shortly.',
+    });
+    return;
+  }
+
+  const compactKnowledge = serializeKnowledgeForWorker(knowledgeResult.snapshot);
+  const knowledgeMeta: WorkerKnowledgeMeta = {
+    version: compactKnowledge.version,
+    retrievedAt: compactKnowledge.retrievedAt,
+    sourceMode: compactKnowledge.sourceMode,
+    knowledgeStatus: 'ready',
+    trustedServer: true,
+  };
+
+  let result = await callWorkerOnce(
+    workerUrl,
+    workerMessages,
+    compactKnowledge,
+    knowledgeMeta,
+    incomingHop,
+  );
   if (!result.ok && result.retryable) {
     await new Promise((resolve) => setTimeout(resolve, 500));
-    result = await callWorkerOnce(workerUrl, workerMessages);
+    result = await callWorkerOnce(
+      workerUrl,
+      workerMessages,
+      compactKnowledge,
+      knowledgeMeta,
+      incomingHop,
+    );
   }
 
   if (result.ok) {
@@ -214,6 +340,7 @@ export default async function handler(req: VercelIncomingMessage, res: ServerRes
       ok: true,
       reply: result.reply,
       model: 'muavin-cloudflare-worker',
+      knowledgeVersion: result.knowledgeVersion,
     });
     return;
   }
@@ -232,6 +359,15 @@ export default async function handler(req: VercelIncomingMessage, res: ServerRes
       ok: false,
       code: 'AI_TIMEOUT',
       error: 'Muavin AI took too long to respond. Please try a shorter question.',
+    });
+    return;
+  }
+
+  if (result.status === 508) {
+    sendJson(res, 508, {
+      ok: false,
+      code: 'CIRCULAR_REQUEST_BLOCKED',
+      error: 'Recursive knowledge request blocked.',
     });
     return;
   }
