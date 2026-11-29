@@ -1,4 +1,4 @@
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { useLocation } from 'react-router-dom';
 import { motion } from 'motion/react';
 import { useDeviceCapabilities } from '../../hooks/useDeviceCapabilities';
@@ -14,12 +14,45 @@ interface LayoutProps {
 export function Layout({ children }: LayoutProps) {
   const location = useLocation();
   const { reducedMotion } = useDeviceCapabilities();
+  const progressRef = useRef<HTMLDivElement>(null);
+  const glowRef = useRef<HTMLDivElement>(null);
   const isHome = location.pathname === '/';
   const isAdmin = location.pathname.startsWith('/admin');
 
   useEffect(() => {
     window.scrollTo({ top: 0, behavior: 'auto' });
   }, [location.pathname]);
+
+  useEffect(() => {
+    if (isAdmin || reducedMotion) return;
+    let frame = 0;
+    const update = () => {
+      const max = document.documentElement.scrollHeight - window.innerHeight;
+      if (progressRef.current) progressRef.current.style.transform = `scaleX(${max > 0 ? Math.min(1, Math.max(0, window.scrollY / max)) : 0})`;
+    };
+    const scroll = () => { cancelAnimationFrame(frame); frame = requestAnimationFrame(update); };
+    const pointer = (e: PointerEvent) => {
+      if (e.pointerType !== 'mouse' || !glowRef.current) return;
+      glowRef.current.style.transform = `translate3d(${e.clientX}px,${e.clientY}px,0)`;
+      glowRef.current.style.opacity = '1';
+    };
+    const hide = () => { if (glowRef.current) glowRef.current.style.opacity = '0'; };
+    update();
+    window.addEventListener('scroll', scroll, { passive: true });
+    window.addEventListener('resize', scroll);
+    window.addEventListener('pointermove', pointer, { passive: true });
+    document.documentElement.addEventListener('pointerleave', hide);
+    const observer = typeof ResizeObserver !== 'undefined' ? new ResizeObserver(scroll) : null;
+    observer?.observe(document.body);
+    return () => {
+      cancelAnimationFrame(frame);
+      observer?.disconnect();
+      window.removeEventListener('scroll', scroll);
+      window.removeEventListener('resize', scroll);
+      window.removeEventListener('pointermove', pointer);
+      document.documentElement.removeEventListener('pointerleave', hide);
+    };
+  }, [isAdmin, reducedMotion, location.pathname]);
 
   if (isAdmin) {
     return <>{children}</>;
@@ -35,6 +68,10 @@ export function Layout({ children }: LayoutProps) {
       </a>
 
       <MathUniverse showHeroSculpture={isHome} />
+      {!reducedMotion && <>
+        <div ref={progressRef} className="motion-scroll-progress" aria-hidden="true" />
+        <div ref={glowRef} className="motion-cursor-glow" aria-hidden="true" />
+      </>}
 
       <div className="relative z-10 flex min-h-screen flex-col">
         <Navbar />

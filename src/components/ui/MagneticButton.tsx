@@ -52,7 +52,7 @@ export function MagneticButton(props: MagneticButtonProps) {
       'bg-transparent text-[var(--text-secondary)] border border-[var(--border-subtle)] font-medium hover:text-[var(--text-primary)] hover:border-[var(--border-accent)]',
   }[variant];
 
-  const baseClass = `inline-flex items-center justify-center gap-2 rounded-lg px-5 py-2.5 text-sm whitespace-nowrap shrink-0 transition-[transform,background-color,border-color,color,box-shadow] duration-200 ease-out cursor-pointer min-h-[42px] ${variantClasses} ${className}`;
+  const baseClass = `motion-button inline-flex items-center justify-center gap-2 rounded-lg px-5 py-2.5 text-sm whitespace-nowrap shrink-0 transition-[transform,background-color,border-color,color,box-shadow] duration-200 ease-out cursor-pointer min-h-[42px] ${variantClasses} ${className}`;
 
   const handleMouseMove = (e: React.MouseEvent<HTMLDivElement>) => {
     if (isMobile || reducedMotion || !ref.current) return;

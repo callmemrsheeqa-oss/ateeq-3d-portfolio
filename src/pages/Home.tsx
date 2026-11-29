@@ -56,7 +56,9 @@ export function Home() {
             </p>
 
             <h1 className="mt-4 font-display text-4xl font-bold tracking-tight text-[var(--text-primary)] sm:text-5xl lg:text-6xl">
-              {profile.name}
+              {profile.name.split(/\s+/).map((word, i) => (
+                <span key={i} className="motion-word" style={{ animationDelay: `${i * 130}ms` }}>{word}{' '}</span>
+              ))}
             </h1>
 
             {/* Animated Rotating Subtitle */}
@@ -68,7 +70,7 @@ export function Home() {
                   animate={{ opacity: 1, y: 0 }}
                   exit={reducedMotion ? { opacity: 0 } : { opacity: 0, y: -12 }}
                   transition={{ duration: 0.35, ease: [0.16, 1, 0.3, 1] }}
-                  className="text-lg font-medium text-gradient-accent sm:text-xl"
+                  className="text-lg font-medium text-gradient-accent motion-shine sm:text-xl"
                 >
                   {currentRole}
                 </motion.p>
@@ -127,7 +129,7 @@ export function Home() {
 
           {/* Right Column: Hero Profile Photograph integrated cleanly with 3D atmosphere */}
           <div className="lg:col-span-5 flex flex-col items-center lg:items-end">
-            <div className="relative w-full max-w-[320px] sm:max-w-[350px]">
+            <div className="relative w-full max-w-[320px] motion-portrait sm:max-w-[350px]">
               {/* Subtle dual-accent gradient perimeter */}
               <div
                 aria-hidden="true"
@@ -193,6 +195,12 @@ export function Home() {
           <span className="font-mono tabular-nums">{profile.coordinates} · Multan, PK</span>
         </div>
       </section>
+
+      <div className="motion-marquee mx-auto max-w-6xl" aria-hidden="true">
+        <div className="motion-marquee-track">
+          {[0, 1].map(copy => <div className="motion-marquee-set" key={copy}>{['∑ Mathematics', '∫ Optimization', 'λ Machine Learning', 'π Generative AI', '∞ Creative Engineering', '∇ Data Analytics'].map(label => <span key={label}>{label}</span>)}</div>)}
+        </div>
+      </div>
 
       {/* Snapshot Section */}
       <section id="overview" className="mx-auto max-w-6xl px-4 py-20 sm:px-6 lg:px-8">
@@ -332,8 +340,8 @@ export function Home() {
           </div>
 
           <div className="mt-10 grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {skills.map((skill) => (
-              <article key={skill.id} className="glass-panel rounded-2xl p-6">
+            {skills.map((skill, i) => (
+              <article key={skill.id} className="glass-panel motion-skill rounded-2xl p-6" style={{ animationDelay: `${Math.min(i, 8) * 65}ms` }}>
                 <div className="flex items-center justify-between text-xs text-[var(--text-secondary)]">
                   <span className="font-mono">
                     {skill.indexLabel} / {skill.domain}

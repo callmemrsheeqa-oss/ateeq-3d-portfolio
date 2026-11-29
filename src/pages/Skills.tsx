@@ -29,10 +29,10 @@ export function Skills() {
           </p>
 
           <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {skills.map((skill) => (
+            {skills.map((skill, i) => (
               <article
                 key={skill.id}
-                className="glass-panel glass-panel-hover flex flex-col justify-between rounded-2xl p-6"
+                className="glass-panel glass-panel-hover motion-skill flex flex-col justify-between rounded-2xl p-6" style={{ animationDelay: `${Math.min(i, 8) * 65}ms` }}
               >
                 <div>
                   <div className="flex items-center justify-between gap-2 text-xs text-[var(--text-secondary)]">

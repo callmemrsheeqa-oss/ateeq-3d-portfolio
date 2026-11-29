@@ -28,11 +28,11 @@ export function Journey() {
             student debating, industry exposure, and developer community leadership.
           </p>
 
-          <div className="relative mt-12 space-y-6 before:absolute before:left-5 before:top-4 before:bottom-4 before:hidden before:w-px before:bg-[var(--border-subtle)] sm:pl-14 sm:before:block">
-            {journeyMilestones.map((milestone) => (
+          <div className="motion-timeline relative mt-12 space-y-6 before:absolute before:left-5 before:top-4 before:bottom-4 before:hidden before:w-px before:bg-[var(--border-subtle)] sm:pl-14 sm:before:block">
+            {journeyMilestones.map((milestone, i) => (
               <article
                 key={milestone.id}
-                className="glass-panel relative rounded-2xl p-6 sm:p-7"
+                className="glass-panel motion-skill relative rounded-2xl p-6 sm:p-7" style={{ animationDelay: `${Math.min(i, 8) * 85}ms` }}
               >
                 {/* Node dot on desktop timeline rail */}
                 <span
