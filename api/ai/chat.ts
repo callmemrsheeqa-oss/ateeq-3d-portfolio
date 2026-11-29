@@ -70,6 +70,7 @@ async function callWorkerOnce(
       headers: {
         'Content-Type': 'application/json',
         Accept: 'application/json',
+        ...(process.env.MUAVIN_KNOWLEDGE_SECRET?.trim() ? { 'X-Muavin-Knowledge-Secret': process.env.MUAVIN_KNOWLEDGE_SECRET.trim() } : {}),
       },
       body: JSON.stringify({ messages }),
       signal: AbortSignal.timeout(WORKER_TIMEOUT_MS),

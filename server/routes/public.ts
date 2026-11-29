@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import knowledgeHandler from '../../api/knowledge.ts';
 import {
   downloadActiveCv,
   getCvStatus,
@@ -13,6 +14,8 @@ import {
 } from '../controllers/publicController.ts';
 
 export const publicRouter = Router();
+
+publicRouter.get('/knowledge', (req, res, next) => { void knowledgeHandler(req, res).catch(next); });
 
 publicRouter.get('/portfolio', getPortfolio);
 publicRouter.get('/profile', getPublicProfile);
