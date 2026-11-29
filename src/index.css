@@ -157,3 +157,13 @@
   .motion-word,.motion-shine,.motion-portrait,.motion-marquee-track,.motion-skill,.motion-timeline::before { animation: none !important; }
   .motion-button::after,.motion-cursor-glow,.motion-scroll-progress { display: none; }
 }
+
+/* Lightweight SVG motion: no WebGL required. */
+.math-lab-flow { animation: math-lab-trace 4s linear infinite; }
+.math-lab-flow.paused { animation-play-state: paused; }
+@keyframes math-lab-trace { to { stroke-dashoffset: -100; } }
+.math-fallback-orbit { transform-box: view-box; transform-origin: 70% 45%; animation: math-fallback-spin 24s linear infinite; }
+@keyframes math-fallback-spin { to { transform: rotate(360deg); } }
+.math-fallback-symbols { animation: math-fallback-float 7s ease-in-out infinite alternate; }
+@keyframes math-fallback-float { to { transform: translateY(-25px); } }
+@media (prefers-reduced-motion: reduce) { .math-lab-flow,.math-fallback-orbit,.math-fallback-symbols { animation: none; } }

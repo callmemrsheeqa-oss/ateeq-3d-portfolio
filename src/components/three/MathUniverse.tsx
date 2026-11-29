@@ -49,7 +49,7 @@ function StudioEnvironmentAndRig({
   return null;
 }
 
-function StaticMathFallback({ isDark }: { isDark: boolean }) {
+function AnimatedMathFallback({ isDark }: { isDark: boolean }) {
   const bg = isDark ? '#0A0A0A' : '#F7FAFC';
   const primary = isDark ? '#007BA7' : '#173B63';
   const secondary = isDark ? '#FF2D95' : '#D81B78';
@@ -74,7 +74,7 @@ function StaticMathFallback({ isDark }: { isDark: boolean }) {
         fill="none"
         xmlns="http://www.w3.org/2000/svg"
       >
-        <circle cx="840" cy="360" r="190" stroke={primary} strokeOpacity="0.55" strokeWidth="1" />
+        <g className="math-fallback-orbit"><circle cx="840" cy="360" r="190" stroke={primary} strokeOpacity="0.55" strokeWidth="1" />
         <ellipse
           cx="840"
           cy="360"
@@ -94,7 +94,8 @@ function StaticMathFallback({ isDark }: { isDark: boolean }) {
           stroke={primary}
           strokeOpacity="0.38"
           strokeWidth="1"
-        />
+        /></g>
+        <g className="math-fallback-symbols" fill={primary} stroke="none" fontSize="36"><text x="180" y="200">∑</text><text x="420" y="580">∫</text><text x="1060" y="160">π</text><text x="1000" y="650">∞</text><text x="270" y="440">λ</text></g>
       </svg>
     </div>
   );
@@ -119,8 +120,8 @@ export function MathUniverse({ showHeroSculpture = false }: MathUniverseProps) {
     };
   }, []);
 
-  if (!webglSupported || contextLost) {
-    return <StaticMathFallback isDark={isDark} />;
+  if (!webglSupported || isSoftwareGl || contextLost) {
+    return <AnimatedMathFallback isDark={isDark} />;
   }
 
   const sculpturePos: [number, number, number] = isMobile ? [0, 1.35, -1.8] : [2.75, 0.25, -1.35];
