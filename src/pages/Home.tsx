@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { AnimatePresence, motion } from 'motion/react';
 import { ArrowDown, ArrowUpRight, Compass, Download, Github, Linkedin, Mail } from 'lucide-react';
 import { PageMeta } from '../components/layout/PageMeta';
+import { HeroIntelligenceGraph } from '../components/animations/HeroIntelligenceGraph';
 import { RevealSection } from '../components/animations/RevealSection';
 import { MagneticButton } from '../components/ui/MagneticButton';
 import { TiltProjectCard } from '../components/ui/TiltProjectCard';
@@ -80,6 +81,8 @@ export function Home() {
             <p className="mt-5 max-w-xl text-base leading-relaxed text-[var(--text-secondary)]">
               {profile.tagline}
             </p>
+
+            <HeroIntelligenceGraph />
 
             {/* Primary CTA Trio */}
             <div className="mt-8 flex flex-wrap items-center gap-3.5">
