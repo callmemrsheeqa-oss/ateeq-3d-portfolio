@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useState, useRef } from 'react';
 import semesterProgressHtml from '../data/semesterProgress';
 import { Link } from 'react-router-dom';
 import {
@@ -22,6 +22,7 @@ export function About() {
   const { profile, educations, experiences, skills, awards, certificates } = portfolio;
   const [imgError, setImgError] = useState(false);
   const [cvOpen, setCvOpen] = useState(false);
+  const progressDialog = useRef<HTMLDialogElement>(null);
 
   const primaryEdu = educations.find((e) => !e.isPlaceholder) || educations[0];
   const secondaryEdu = educations.filter((e) => !primaryEdu || e.id !== primaryEdu.id);
@@ -57,6 +58,10 @@ export function About() {
               <MagneticButton onClick={() => setCvOpen(true)} variant="primary">
                 <Download className="h-4 w-4" aria-hidden="true" />
                 <span>View / Download CV</span>
+              </MagneticButton>
+              <MagneticButton onClick={() => progressDialog.current?.showModal()} variant="secondary">
+                <FileText className="h-4 w-4" aria-hidden="true" />
+                <span>My Progress</span>
               </MagneticButton>
               <MagneticButton to="/projects" variant="secondary">
                 <span>Explore Projects</span>
@@ -392,19 +397,6 @@ export function About() {
           </section>
         )}
 
-        {/* Semester VII Academic Progress */}
-        <section className="mt-20" aria-labelledby="academic-progress-heading">
-          <RevealSection>
-            <p className="font-mono text-xs tracking-wider text-[var(--accent-ink)]">ACADEMIC PROGRESS</p>
-            <h2 id="academic-progress-heading" className="mt-2 font-display text-3xl font-bold text-[var(--text-primary)]">Semester VII Progress Tracker</h2>
-            <p className="mt-3 text-sm leading-relaxed text-[var(--text-secondary)]">Explore my Machine Learning coursework, completed projects, ongoing work and concept ideas. This interactive personal assessment is not an official academic grade; checklist changes are saved only in your browser.</p>
-            <details className="glass-panel mt-6 overflow-hidden rounded-2xl">
-              <summary className="cursor-pointer p-5 font-semibold text-[var(--accent-ink)]">View interactive progress tracker</summary>
-              <iframe title="Semester VII personal progress tracker" srcDoc={semesterProgressHtml} loading="lazy" className="block w-full border-0" style={{ height: 'min(900px, 80vh)', minHeight: '500px' }} />
-            </details>
-          </RevealSection>
-        </section>
-
         {/* Skills & Working Principles */}
         <section className="mt-20">
           <RevealSection>
@@ -466,6 +458,19 @@ export function About() {
         </section>
       </div>
 
+      <dialog
+        ref={progressDialog}
+        aria-labelledby="progress-dialog-title"
+        className="fixed inset-0 m-0 h-[100dvh] max-h-none w-screen max-w-none overflow-hidden border-0 bg-[var(--bg-base)] p-0 text-[var(--text-primary)] backdrop:bg-black/70"
+      >
+        <div className="flex h-full min-h-0 flex-col">
+          <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3 sm:px-6">
+            <h2 id="progress-dialog-title" className="font-display text-lg font-semibold">My Progress</h2>
+            <button type="button" autoFocus onClick={() => progressDialog.current?.close()} className="rounded-lg border border-[var(--border-subtle)] px-4 py-2 text-sm font-medium hover:bg-[var(--bg-base)] focus-visible:outline-2 focus-visible:outline-[var(--accent-ink)]">Close ×</button>
+          </div>
+          <iframe title="Semester VII personal progress tracker" srcDoc={semesterProgressHtml} loading="lazy" className="min-h-0 w-full flex-1 border-0" />
+        </div>
+      </dialog>
       <CvModal open={cvOpen} onClose={() => setCvOpen(false)} />
     </>
   );
