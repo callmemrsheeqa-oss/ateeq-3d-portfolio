@@ -1,4 +1,5 @@
 import { useState } from 'react';
+import semesterProgressHtml from '../data/semesterProgress';
 import { Link } from 'react-router-dom';
 import {
   ArrowUpRight,
@@ -390,6 +391,19 @@ export function About() {
             </RevealSection>
           </section>
         )}
+
+        {/* Semester VII Academic Progress */}
+        <section className="mt-20" aria-labelledby="academic-progress-heading">
+          <RevealSection>
+            <p className="font-mono text-xs tracking-wider text-[var(--accent-ink)]">ACADEMIC PROGRESS</p>
+            <h2 id="academic-progress-heading" className="mt-2 font-display text-3xl font-bold text-[var(--text-primary)]">Semester VII Progress Tracker</h2>
+            <p className="mt-3 text-sm leading-relaxed text-[var(--text-secondary)]">Explore my Machine Learning coursework, completed projects, ongoing work and concept ideas. This interactive personal assessment is not an official academic grade; checklist changes are saved only in your browser.</p>
+            <details className="glass-panel mt-6 overflow-hidden rounded-2xl">
+              <summary className="cursor-pointer p-5 font-semibold text-[var(--accent-ink)]">View interactive progress tracker</summary>
+              <iframe title="Semester VII personal progress tracker" srcDoc={semesterProgressHtml} loading="lazy" className="block w-full border-0" style={{ height: 'min(900px, 80vh)', minHeight: '500px' }} />
+            </details>
+          </RevealSection>
+        </section>
 
         {/* Skills & Working Principles */}
         <section className="mt-20">
