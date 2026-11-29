@@ -4,6 +4,7 @@ import { ThemeProvider } from './context/ThemeContext';
 import { Layout } from './components/layout/Layout';
 import { Home } from './pages/Home';
 import { About } from './pages/About';
+import semesterProgressHtml from './data/semesterProgress';
 import { Education } from './pages/Education';
 import { Skills } from './pages/Skills';
 import { Projects } from './pages/Projects';
@@ -23,7 +24,11 @@ export default function App() {
     <ThemeProvider>
       <PortfolioProvider>
         <BrowserRouter>
-          <Layout>
+          <Routes>
+            <Route path="/my-progress" element={
+              <iframe title="My Progress — Semester VII" srcDoc={semesterProgressHtml} className="fixed inset-0 block h-[100dvh] w-full border-0" />
+            } />
+            <Route path="*" element={<Layout>
             <Routes>
               <Route path="/" element={<Home />} />
               <Route path="/about" element={<About />} />
@@ -41,7 +46,8 @@ export default function App() {
               <Route path="/admin" element={<AdminDashboard />} />
               <Route path="*" element={<NotFound />} />
             </Routes>
-          </Layout>
+          </Layout>} />
+          </Routes>
         </BrowserRouter>
       </PortfolioProvider>
     </ThemeProvider>

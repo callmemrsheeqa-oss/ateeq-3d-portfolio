@@ -23,6 +23,16 @@ export function About() {
   const [imgError, setImgError] = useState(false);
   const [cvOpen, setCvOpen] = useState(false);
   const progressDialog = useRef<HTMLDialogElement>(null);
+  const [progressLinkStatus, setProgressLinkStatus] = useState('');
+  const copyProgressLink = async () => {
+    const url = new URL('/my-progress', window.location.origin).href;
+    try {
+      await navigator.clipboard.writeText(url);
+      setProgressLinkStatus('Link copied!');
+    } catch {
+      setProgressLinkStatus(url);
+    }
+  };
 
   const primaryEdu = educations.find((e) => !e.isPlaceholder) || educations[0];
   const secondaryEdu = educations.filter((e) => !primaryEdu || e.id !== primaryEdu.id);
@@ -466,8 +476,12 @@ export function About() {
         <div className="flex h-full min-h-0 flex-col">
           <div className="flex shrink-0 items-center justify-between gap-3 border-b border-[var(--border-subtle)] bg-[var(--bg-surface)] px-4 py-3 sm:px-6">
             <h2 id="progress-dialog-title" className="font-display text-lg font-semibold">My Progress</h2>
-            <button type="button" autoFocus onClick={() => progressDialog.current?.close()} className="rounded-lg border border-[var(--border-subtle)] px-4 py-2 text-sm font-medium hover:bg-[var(--bg-base)] focus-visible:outline-2 focus-visible:outline-[var(--accent-ink)]">Close ×</button>
+            <div className="flex flex-wrap items-center justify-end gap-2">
+              <button type="button" onClick={copyProgressLink} className="rounded-lg border border-[var(--border-subtle)] px-4 py-2 text-sm font-medium hover:bg-[var(--bg-base)]">Copy Link</button>
+              <button type="button" autoFocus onClick={() => progressDialog.current?.close()} className="rounded-lg border border-[var(--border-subtle)] px-4 py-2 text-sm font-medium hover:bg-[var(--bg-base)] focus-visible:outline-2 focus-visible:outline-[var(--accent-ink)]">Close ×</button>
+            </div>
           </div>
+          {progressLinkStatus && <div role="status" className="shrink-0 break-all px-4 py-2 text-sm text-[var(--text-primary)]">{progressLinkStatus}</div>}
           <iframe title="Semester VII personal progress tracker" srcDoc={semesterProgressHtml} loading="lazy" className="min-h-0 w-full flex-1 border-0" />
         </div>
       </dialog>
