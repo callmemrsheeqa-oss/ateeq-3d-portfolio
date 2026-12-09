@@ -372,6 +372,10 @@ export async function produceDirectPortfolioKnowledge(): Promise<KnowledgeResolu
     }
   }
 
+  return produceSourceOnlyKnowledge();
+}
+
+function produceSourceOnlyKnowledge(): KnowledgeResolutionResult {
   const snapshot = buildPublicKnowledgeSnapshot(buildSourceOnlyBundle(), 'source-only');
   return { ok: true, snapshot };
 }
@@ -434,21 +438,27 @@ export function getKnowledgeResolutionPlan(options?: {
 
 /**
  * Resolves authoritative portfolio knowledge for AI chat handlers.
- * Uses direct local/DB production whenever possible, and guards against circular self-fetches
- * if PORTFOLIO_KNOWLEDGE_URL points to the same deployment.
+ * Prefers the configured live source and uses the deployed portfolio data if that source fails.
+ * Keeps the separate knowledge endpoint strict for authoritative consumers.
  */
 export async function resolveKnowledgeForChat(options?: {
   requestHost?: string;
   incomingHop?: number;
 }): Promise<KnowledgeResolutionResult> {
   if (isDatabaseConfigured()) {
-    return produceDirectPortfolioKnowledge();
+    const result = await produceDirectPortfolioKnowledge();
+    if (result.ok) return result;
+
+    return produceSourceOnlyKnowledge();
   }
 
   const remoteKnowledgeUrl = process.env.PORTFOLIO_KNOWLEDGE_URL?.trim();
   if (remoteKnowledgeUrl && !isSelfKnowledgeUrl(remoteKnowledgeUrl, options?.requestHost)) {
-    return fetchRemoteKnowledge(remoteKnowledgeUrl, options?.incomingHop ?? 0);
+    const result = await fetchRemoteKnowledge(remoteKnowledgeUrl, options?.incomingHop ?? 0);
+    if (result.ok) return result;
+
+    console.warn('Muavin is using deployed portfolio data:', result.error);
   }
 
-  return produceDirectPortfolioKnowledge();
+  return produceSourceOnlyKnowledge();
 }
