@@ -346,6 +346,7 @@ export const DEFAULT_JOURNEY_MILESTONES = [
 ];
 
 export const DEFAULT_MUAVIN_SUGGESTIONS = [
+  "What is Ateeq's latest project?",
   'Who is Ateeq Ur Rehman?',
   'What are his technical skills?',
   'Tell me about his projects.',
