@@ -298,9 +298,9 @@ export function MuavinWidget() {
         aria-expanded={open}
         aria-controls={open ? 'muavin-chat' : undefined}
         aria-label={open ? 'Close Muavin AI assistant' : 'Open Muavin AI assistant'}
-        whileHover={reducedMotion ? undefined : { scale: 1.06 }}
-        whileTap={reducedMotion ? undefined : { scale: 0.94 }}
-        className="group relative grid h-[76px] w-[76px] shrink-0 place-items-center rounded-[26px] border border-cyan-300/55 bg-[#10253a] shadow-[0_8px_30px_#0891b259] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cyan-500"
+        whileHover={reducedMotion ? undefined : { scale: 1.08 }}
+        whileTap={reducedMotion ? undefined : { scale: 0.87, rotate: 7 }}
+        className="relative grid h-[76px] w-[76px] shrink-0 place-items-center rounded-[26px] border border-cyan-300/55 bg-[#10253a] shadow-[0_8px_30px_#0891b259] cursor-pointer focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-cyan-500"
       >
         {!hasOpened && !open && (
           <motion.span
@@ -319,8 +319,12 @@ export function MuavinWidget() {
           <motion.span
             aria-hidden="true"
             initial={false}
-            animate={!hasOpened && !reducedMotion ? { rotate: [0, -9, 8, -4, 0], y: [0, -4, -4, -2, 0] } : { rotate: 0, y: 0 }}
-            transition={{ duration: 0.85, delay: 0.45 }}
+            animate={reducedMotion
+              ? { rotate: 0, y: 0 }
+              : { rotate: [0, -15, 10, 0], y: [0, -8, -4, 0] }}
+            transition={reducedMotion
+              ? { duration: 0 }
+              : { duration: 1.1, delay: 0.6, repeat: Infinity, repeatDelay: 3.3, ease: 'easeInOut' }}
             className="relative block h-14 w-16"
           >
             <span className="absolute left-[31px] top-1 h-3 w-0.5 rounded-full bg-cyan-200" />
@@ -330,8 +334,15 @@ export function MuavinWidget() {
             <span className="absolute inset-x-2 bottom-1 top-3 grid place-items-center rounded-[15px] border border-white/70 bg-gradient-to-b from-white via-cyan-100 to-sky-300 shadow-[0_3px_0_#1688ac]">
               <span className="relative h-6 w-9 rounded-[9px] bg-[#112a44] shadow-inner">
                 <span className="absolute inset-x-[7px] top-[6px] flex justify-between">
-                  <span className="h-[7px] w-[4px] rounded-full bg-cyan-200 shadow-[0_0_6px_#67e8f9] motion-safe:transition-transform group-hover:scale-y-50" />
-                  <span className="h-[7px] w-[4px] rounded-full bg-cyan-200 shadow-[0_0_6px_#67e8f9] motion-safe:transition-transform group-hover:scale-y-50" />
+                  <motion.span
+                    initial={false}
+                    animate={reducedMotion ? { scaleY: 1 } : { scaleY: [1, 0.12, 0.12, 1] }}
+                    transition={reducedMotion
+                      ? { duration: 0 }
+                      : { duration: 0.36, delay: 0.87, repeat: Infinity, repeatDelay: 4.04, times: [0, 0.25, 0.65, 1] }}
+                    className="h-[7px] w-[4px] rounded-full bg-cyan-200 shadow-[0_0_6px_#67e8f9]"
+                  />
+                  <span className="h-[7px] w-[4px] rounded-full bg-cyan-200 shadow-[0_0_6px_#67e8f9]" />
                 </span>
                 <span className="absolute bottom-[4px] left-[14px] h-1 w-2 rounded-b-full border-b border-cyan-200" />
               </span>
