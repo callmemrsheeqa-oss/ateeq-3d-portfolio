@@ -1,4 +1,12 @@
 {
+  "functions": {
+    "api/*.ts": {
+      "includeFiles": "public/resume.pdf"
+    },
+    "api/ai/chat.ts": {
+      "includeFiles": "public/resume.pdf"
+    }
+  },
   "rewrites": [
     {
       "source": "/((?!api(?:/|$)).*)",
