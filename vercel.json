@@ -5,6 +5,9 @@
     },
     "api/ai/chat.ts": {
       "includeFiles": "public/resume.pdf"
+    },
+    "api/cv/*.ts": {
+      "includeFiles": "public/resume.pdf"
     }
   },
   "rewrites": [
