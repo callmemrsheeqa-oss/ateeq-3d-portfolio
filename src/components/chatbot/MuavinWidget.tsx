@@ -149,6 +149,17 @@ export function MuavinWidget() {
 
   return (
     <div className="no-print fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-[max(1rem,env(safe-area-inset-right))] z-40 flex flex-col items-end">
+      <style>{`
+        @keyframes muavin-nod {
+          0%, 38%, 100% { transform: translateY(0) rotate(0); }
+          18% { transform: translateY(-9px) rotate(-16deg); }
+          28% { transform: translateY(-4px) rotate(10deg); }
+        }
+        @keyframes muavin-wink {
+          0%, 15%, 25%, 100% { transform: scaleY(1); }
+          18%, 22% { transform: scaleY(0.1); }
+        }
+      `}</style>
       <AnimatePresence>
         {open && (
           <motion.section
@@ -316,16 +327,9 @@ export function MuavinWidget() {
         {open ? (
           <X className="h-7 w-7 text-cyan-100" aria-hidden="true" />
         ) : (
-          <motion.span
+          <span
             aria-hidden="true"
-            initial={false}
-            animate={reducedMotion
-              ? { rotate: 0, y: 0 }
-              : { rotate: [0, -15, 10, 0], y: [0, -8, -4, 0] }}
-            transition={reducedMotion
-              ? { duration: 0 }
-              : { duration: 1.1, delay: 0.6, repeat: Infinity, repeatDelay: 3.3, ease: 'easeInOut' }}
-            className="relative block h-14 w-16"
+            className="relative block h-14 w-16 motion-safe:animate-[muavin-nod_4.4s_ease-in-out_infinite]"
           >
             <span className="absolute left-[31px] top-1 h-3 w-0.5 rounded-full bg-cyan-200" />
             <span className="absolute left-7 top-0 h-2 w-2 rounded-full bg-teal-200 shadow-[0_0_9px_#5eead4]" />
@@ -334,20 +338,13 @@ export function MuavinWidget() {
             <span className="absolute inset-x-2 bottom-1 top-3 grid place-items-center rounded-[15px] border border-white/70 bg-gradient-to-b from-white via-cyan-100 to-sky-300 shadow-[0_3px_0_#1688ac]">
               <span className="relative h-6 w-9 rounded-[9px] bg-[#112a44] shadow-inner">
                 <span className="absolute inset-x-[7px] top-[6px] flex justify-between">
-                  <motion.span
-                    initial={false}
-                    animate={reducedMotion ? { scaleY: 1 } : { scaleY: [1, 0.12, 0.12, 1] }}
-                    transition={reducedMotion
-                      ? { duration: 0 }
-                      : { duration: 0.36, delay: 0.87, repeat: Infinity, repeatDelay: 4.04, times: [0, 0.25, 0.65, 1] }}
-                    className="h-[7px] w-[4px] rounded-full bg-cyan-200 shadow-[0_0_6px_#67e8f9]"
-                  />
+                  <span className="h-[7px] w-[4px] rounded-full bg-cyan-200 shadow-[0_0_6px_#67e8f9] motion-safe:animate-[muavin-wink_4.4s_ease-in-out_infinite]" />
                   <span className="h-[7px] w-[4px] rounded-full bg-cyan-200 shadow-[0_0_6px_#67e8f9]" />
                 </span>
                 <span className="absolute bottom-[4px] left-[14px] h-1 w-2 rounded-b-full border-b border-cyan-200" />
               </span>
             </span>
-          </motion.span>
+          </span>
         )}
       </motion.button>
     </div>
